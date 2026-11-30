@@ -6,4 +6,8 @@ include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 # (Migrar pra esp_twai.h e uma tarefa separada.)
 idf_build_set_property(COMPILE_OPTIONS "-Wno-error=cpp" APPEND)
 
+# Placa oficial (PCB): o modulo CAN "burro" ficou nos furos do MISO/MOSI do modulo
+# com SPI. Descoberto com tests: TX = GPIO18, RX = GPIO17.
+idf_build_set_property(COMPILE_DEFINITIONS "CAN_TX_GPIO=18;CAN_RX_GPIO=17" APPEND)
+
 project(semaforo_idf)
