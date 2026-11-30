@@ -161,6 +161,14 @@ void Semaforo::aplicarFase(can_proto::Fase fase)
 
 bool Semaforo::verificarCoerencia(can_proto::Fase fase, uint8_t& flags_mismatch)
 {
+#ifdef SEMAFORO_IGNORAR_FEEDBACK
+    // So para bancada SEM cargas ligadas: sem carga, os pinos de leitura nunca
+    // acompanham a saida e o no entra em fail-safe sozinho. Ligue a macro em
+    // semaforo_idf/CMakeLists.txt. NAO deixar ligado na versao final.
+    (void)fase;
+    flags_mismatch = 0;
+    return true;
+#endif
     bool v_lido = gpio_get_level(pinos_.in_verde);
     bool a_lido = gpio_get_level(pinos_.in_amarelo);
     bool r_lido = gpio_get_level(pinos_.in_vermelho);

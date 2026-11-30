@@ -10,4 +10,8 @@ idf_build_set_property(COMPILE_OPTIONS "-Wno-error=cpp" APPEND)
 # com SPI. Descoberto com tests: TX = GPIO18, RX = GPIO17.
 idf_build_set_property(COMPILE_DEFINITIONS "CAN_TX_GPIO=18;CAN_RX_GPIO=17" APPEND)
 
+# BANCADA sem cargas nos bornes: descomente a linha abaixo para o no nao entrar em
+# fail-safe por falta de feedback (testar CAN/SYNC). Deixar COMENTADA na versao final.
+# idf_build_set_property(COMPILE_DEFINITIONS "SEMAFORO_IGNORAR_FEEDBACK" APPEND)
+
 project(semaforo_idf)
