@@ -1,0 +1,29 @@
+# Mesmo tick de 1 ms do firmware dos nos.
+CONFIG_FREERTOS_HZ=1000
+
+# Flash de 4 MB (confirme no log de boot da sua ESP: "flash size") e tabela
+# de particoes com 2 slots de OTA (partitions.csv).
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# Rollback: uma imagem nova nasce "pendente"; se ela nao se declarar saudavel
+# (main.cpp, validarImagem), o bootloader volta pra anterior no proximo boot.
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+
+# OTA so aceita imagem ASSINADA. Modo "signed app verification sem secure
+# boot": NAO grava eFuse (nao e irreversivel). A app em execucao confere a
+# assinatura da nova usando a chave publica do proprio bloco de assinatura
+# dela. A primeira imagem gravada por cabo ja sai assinada do build.
+# Gerar a chave UMA vez (e guardar fora do git):
+#   espsecure generate-signing-key --version 2 --scheme rsa3072 secure_boot_signing_key.pem
+CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT=y
+CONFIG_SECURE_SIGNED_APPS_RSA_SCHEME=y
+CONFIG_SECURE_BOOT_SIGNING_KEY="secure_boot_signing_key.pem"
+
+# ISR do CAN em IRAM: nao perde frame enquanto a flash esta ocupada (OTA).
+CONFIG_TWAI_ISR_IN_IRAM=y
+
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=6144
+CONFIG_ESP_HTTPS_SERVER_ENABLE=y
+CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024
