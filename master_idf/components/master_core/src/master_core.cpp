@@ -174,6 +174,14 @@ void Master::tratarFrame(const twai_message_t& msg)
         return;
     }
 
+    if (msg.identifier >= can_proto::ID_ANALOG_BASE && msg.identifier < can_proto::ID_ANALOG_BASE + 16 &&
+        msg.data_length_code == 8) {
+        can_proto::AnalogMsg a;
+        memcpy(&a, msg.data, sizeof a);
+        registrarAnalogico(a);
+        return;
+    }
+
     ESP_LOGD(TAG, "frame nao reconhecido id=0x%03lX", (unsigned long)msg.identifier);
 }
 
@@ -205,6 +213,18 @@ void Master::registrarStatus(const can_proto::StatusMsg& s)
             log_ring::adicionar(Nivel::INFO, "node %d -> %s", s.node_id, nome_fase(s.fase));
         }
     }
+}
+
+void Master::registrarAnalogico(const can_proto::AnalogMsg& a)
+{
+    if (a.node_id >= 16) return;
+    xSemaphoreTake(mutex_, portMAX_DELAY);
+    EstadoNo& e = nos_[a.node_id];
+    e.mv_validos = a.validos;
+    e.mv[0] = a.mv_verde;
+    e.mv[1] = a.mv_amarelo;
+    e.mv[2] = a.mv_vermelho;
+    xSemaphoreGive(mutex_);
 }
 
 void Master::verificarConflito()
@@ -383,11 +403,13 @@ size_t Master::estadoJson(char* buf, size_t cap)
         const EstadoNo& e = copia[i];
         bool mudo = (mudos & (1u << i)) != 0;
         if (e.visto) {
-            anexar(buf, cap, len, "%s{\"id\":%d,\"fase\":\"%s\",\"t\":%lu,\"mismatch\":%u,\"idade\":%ld,\"mudo\":%s}",
+            anexar(buf, cap, len, "%s{\"id\":%d,\"fase\":\"%s\",\"t\":%lu,\"mismatch\":%u,\"idade\":%ld,\"mudo\":%s,"
+                   "\"mv\":[%u,%u,%u],\"mvok\":%u}",
                    primeiro ? "" : ",", i, nome_fase(e.fase), (unsigned long)e.tempo_na_fase_ms, e.flags_mismatch,
-                   (long)diff_ms(agora, e.ultimo_status_ms), mudo ? "true" : "false");
+                   (long)diff_ms(agora, e.ultimo_status_ms), mudo ? "true" : "false",
+                   e.mv[0], e.mv[1], e.mv[2], e.mv_validos);
         } else {
-            anexar(buf, cap, len, "%s{\"id\":%d,\"fase\":\"NAO_VISTO\",\"t\":0,\"mismatch\":0,\"idade\":-1,\"mudo\":%s}",
+            anexar(buf, cap, len, "%s{\"id\":%d,\"fase\":\"NAO_VISTO\",\"t\":0,\"mismatch\":0,\"idade\":-1,\"mudo\":%s,\"mv\":[0,0,0],\"mvok\":0}",
                    primeiro ? "" : ",", i, mudo ? "true" : "false");
         }
         primeiro = false;

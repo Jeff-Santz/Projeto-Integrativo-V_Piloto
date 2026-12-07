@@ -9,6 +9,7 @@ namespace can_proto {
 constexpr uint32_t ID_FAILSAFE    = 0x000; // broadcast, qualquer nó pode mandar
 constexpr uint32_t ID_RESET       = 0x001; // broadcast, reservado pra controladora
 constexpr uint32_t ID_SYNC        = 0x002; // broadcast periódico da master: relógio oficial do ciclo
+constexpr uint32_t ID_ANALOG_BASE = 0x020; // + node_id -> 0x020..0x02F: tensoes (mV) lidas nos 3 pinos de feedback
 constexpr uint32_t ID_STATUS_BASE = 0x010; // + node_id -> 0x010..0x01F (nodes 0-15)
 // Basicamente sempre que uma mensagem vai ser enviada, os nós usam o ID_STATUS_BASE somado ao seu próprio node_id (0..15) pra mandar o status. A controladora lê todos os status e decide se precisa corrigir algum nó.
 
@@ -45,6 +46,21 @@ struct SyncMsg {
 };
 #pragma pack(pop)
 static_assert(sizeof(SyncMsg) == 4, "SyncMsg precisa ter 4 bytes");
+
+// Tensao (mV) que o ADC do no mede em cada pino de leitura da bolacha/feedback.
+// So' informativo (a master mostra na pagina); quem decide fail-safe e' o no.
+#pragma pack(push, 1)
+struct AnalogMsg {
+    uint8_t  node_id;
+    uint8_t  validos;      // bit0=verde bit1=amarelo bit2=vermelho: 1 = esse pino tem leitura analogica
+    uint16_t mv_verde;
+    uint16_t mv_amarelo;
+    uint16_t mv_vermelho;
+};
+#pragma pack(pop)
+static_assert(sizeof(AnalogMsg) == 8, "AnalogMsg precisa caber num frame CAN classico (8 bytes)");
+
+inline uint32_t analog_id(uint8_t node_id) { return ID_ANALOG_BASE + node_id; }
 
 inline uint32_t status_id(uint8_t node_id) { return ID_STATUS_BASE + node_id; }
 

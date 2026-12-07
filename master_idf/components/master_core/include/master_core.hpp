@@ -36,6 +36,9 @@ private:
         uint32_t tempo_na_fase_ms = 0;
         uint8_t flags_mismatch = 0;
         uint32_t ultimo_status_ms = 0;
+        // Tensoes (mV) que o no mediu nos pinos de feedback (so' mostra na pagina).
+        uint8_t mv_validos = 0;  // bit0 verde, bit1 amarelo, bit2 vermelho
+        uint16_t mv[3] = {0, 0, 0};  // verde, amarelo, vermelho
     };
 
     static void taskRxTramp(void* self);
@@ -48,6 +51,7 @@ private:
     void tratarFrame(const twai_message_t& msg);
     void tratarAlertas();
     void registrarStatus(const can_proto::StatusMsg& s);
+    void registrarAnalogico(const can_proto::AnalogMsg& a);
     void verificarConflito();
     uint16_t mudosAgora(uint32_t agora_ms);
 

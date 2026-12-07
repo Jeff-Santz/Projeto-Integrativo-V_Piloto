@@ -111,6 +111,84 @@ void Semaforo::configurarGpios()
     in_cfg.pin_bit_mask = (1ULL << pinos_.in_verde) | (1ULL << pinos_.in_amarelo) |
                           (1ULL << pinos_.in_vermelho);
     gpio_config(&in_cfg);
+
+    iniciarAdc();
+}
+
+// ---------------------------------------------------------------------
+// ADC dos pinos de feedback
+// ---------------------------------------------------------------------
+
+void Semaforo::iniciarAdc()
+{
+#ifdef SEMAFORO_SEM_ADC
+    return;
+#endif
+    adc_oneshot_unit_init_cfg_t ucfg = {};
+    ucfg.unit_id = ADC_UNIT_1;
+    if (adc_oneshot_new_unit(&ucfg, &adc_) != ESP_OK) {
+        ESP_LOGW(TAG, "node_id=%d ADC indisponivel: leitura digital", node_id_);
+        adc_ = nullptr;
+        return;
+    }
+    const gpio_num_t pinos[3] = {pinos_.in_verde, pinos_.in_amarelo, pinos_.in_vermelho};
+    const char* nomes[3] = {"verde", "amarelo", "vermelho"};
+    for (int i = 0; i < 3; i++) {
+        adc_unit_t unidade;
+        adc_channel_t canal;
+        if (adc_oneshot_io_to_channel(pinos[i], &unidade, &canal) != ESP_OK || unidade != ADC_UNIT_1) {
+            ESP_LOGW(TAG, "node_id=%d pino %d (%s) nao e' ADC1: leitura digital", node_id_, (int)pinos[i], nomes[i]);
+            continue;
+        }
+        adc_oneshot_chan_cfg_t ccfg = {};
+        ccfg.atten = ADC_ATTEN_DB_12;  // ~0 a 3,1 V
+        ccfg.bitwidth = ADC_BITWIDTH_DEFAULT;
+        if (adc_oneshot_config_channel(adc_, canal, &ccfg) != ESP_OK) continue;
+        adc_canal_[i] = canal;
+        adc_ok_[i] = true;
+
+        adc_cali_curve_fitting_config_t cal = {};
+        cal.unit_id = ADC_UNIT_1;
+        cal.chan = canal;
+        cal.atten = ADC_ATTEN_DB_12;
+        cal.bitwidth = ADC_BITWIDTH_DEFAULT;
+        if (adc_cali_create_scheme_curve_fitting(&cal, &adc_cali_[i]) != ESP_OK) {
+            adc_cali_[i] = nullptr;  // sem calibracao: usa conta aproximada
+        }
+        ESP_LOGI(TAG, "node_id=%d ADC ok: %s no pino %d (limiar %lu mV)", node_id_, nomes[i], (int)pinos[i],
+                 (unsigned long)LIMIAR_ANALOGICO_MV);
+    }
+}
+
+// Tensao no pino em mV (media de 4 leituras). false se esse pino nao tem ADC.
+bool Semaforo::lerMilivolts(int idx, uint16_t& mv)
+{
+    if (!adc_ || !adc_ok_[idx]) return false;
+    int soma = 0;
+    for (int k = 0; k < 4; k++) {
+        int raw = 0;
+        if (adc_oneshot_read(adc_, adc_canal_[idx], &raw) != ESP_OK) return false;
+        soma += raw;
+    }
+    int raw = soma / 4;
+    int v = 0;
+    if (adc_cali_[idx] && adc_cali_raw_to_voltage(adc_cali_[idx], raw, &v) == ESP_OK) {
+        // calibrado
+    } else {
+        v = raw * 3100 / 4095;
+    }
+    if (v < 0) v = 0;
+    mv = (uint16_t)v;
+    return true;
+}
+
+// "Essa cor esta acesa?" Pelo ADC quando da (>= LIMIAR_ANALOGICO_MV), senao pelo pino digital.
+bool Semaforo::lerLigado(int idx)
+{
+    uint16_t mv;
+    if (lerMilivolts(idx, mv)) return mv >= LIMIAR_ANALOGICO_MV;
+    gpio_num_t pino = idx == 0 ? pinos_.in_verde : (idx == 1 ? pinos_.in_amarelo : pinos_.in_vermelho);
+    return gpio_get_level(pino) != 0;
 }
 
 void Semaforo::apagarTudo()
@@ -169,9 +247,9 @@ bool Semaforo::verificarCoerencia(can_proto::Fase fase, uint8_t& flags_mismatch)
     flags_mismatch = 0;
     return true;
 #endif
-    bool v_lido = gpio_get_level(pinos_.in_verde);
-    bool a_lido = gpio_get_level(pinos_.in_amarelo);
-    bool r_lido = gpio_get_level(pinos_.in_vermelho);
+    bool v_lido = lerLigado(0);
+    bool a_lido = lerLigado(1);
+    bool r_lido = lerLigado(2);
 
     bool v_esperado = (fase == can_proto::Fase::VERDE);
     bool a_esperado = (fase == can_proto::Fase::AMARELO) || (fase == can_proto::Fase::FAIL_SAFE);
@@ -494,6 +572,21 @@ void Semaforo::taskStatus()
             ESP_LOGI(TAG, "[TX] status node_id=%d fase=%s t_na_fase=%lu ms mismatch=0x%02X (%s)",
                     node_id_, nome_fase(fase), (unsigned long)tempo_na_fase,
                     flags, esp_err_to_name(err));
+
+            // Tensoes lidas nos pinos de feedback (a pagina da master mostra).
+            can_proto::AnalogMsg am{};
+            am.node_id = node_id_;
+            uint16_t mv[3] = {0, 0, 0};
+            for (int i = 0; i < 3; i++) {
+                if (lerMilivolts(i, mv[i])) am.validos |= (uint8_t)(1u << i);
+            }
+            if (am.validos != 0) {
+                am.mv_verde = mv[0];
+                am.mv_amarelo = mv[1];
+                am.mv_vermelho = mv[2];
+                can_bus::enviar(can_proto::analog_id(node_id_), reinterpret_cast<uint8_t*>(&am), sizeof am);
+                ESP_LOGI(TAG, "[ADC] node_id=%d verde=%u mV amarelo=%u mV vermelho=%u mV", node_id_, mv[0], mv[1], mv[2]);
+            }
         }
     }
 }

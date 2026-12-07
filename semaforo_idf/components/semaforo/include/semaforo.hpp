@@ -5,6 +5,8 @@
 
 #include "driver/gpio.h"
 #include "driver/twai.h"
+#include "esp_adc/adc_cali.h"
+#include "esp_adc/adc_oneshot.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
@@ -121,6 +123,16 @@ private:
     // atual esta satisfeita agora. (REMOTO nunca esta: espera ID_RESET.)
     bool condicaoDeSaida(bool fiacao_ok);
 
+    // ADC dos 3 pinos de leitura (indice 0=verde 1=amarelo 2=vermelho). Pino que nao
+    // e' ADC1 (ou se o ADC falhar) cai na leitura digital de sempre.
+    void iniciarAdc();
+    bool lerMilivolts(int idx, uint16_t& mv);
+    bool lerLigado(int idx);
+    adc_oneshot_unit_handle_t adc_ = nullptr;
+    adc_cali_handle_t adc_cali_[3] = {nullptr, nullptr, nullptr};
+    adc_channel_t adc_canal_[3] = {};
+    bool adc_ok_[3] = {false, false, false};
+
     uint8_t node_id_;
     PinosSemaforo pinos_;
     TemposSemaforo tempos_;
@@ -160,6 +172,10 @@ private:
     // Mismatches seguidos (1 por CHECK_INTERVAL_MS) exigidos pra entrar em
     // fail-safe: filtra uma leitura ruim isolada. 1 = comportamento antigo.
     static constexpr int MISMATCH_CONFIRMACOES = 2;
+    // Leitura ANALOGICA dos pinos de feedback: acima disso a cor conta como "acesa".
+    // O LED/bolacha aceso fica ~1 V, abaixo do nivel que o pino digital enxerga como 1
+    // (~2,5 V); por isso a leitura e' por ADC. Ajuste olhando as tensoes na pagina da master.
+    static constexpr uint32_t LIMIAR_ANALOGICO_MV = 500;
     // Sem SYNC por tanto tempo (3 periodos de 2 s) = master morta/desconectada.
     static constexpr uint32_t SYNC_TIMEOUT_MS = 6000;
     // Sem status de um par por tanto tempo (3 periodos de 1 s) = par morto.

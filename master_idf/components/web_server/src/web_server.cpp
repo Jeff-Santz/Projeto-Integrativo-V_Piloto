@@ -189,7 +189,7 @@ esp_err_t enviarJson(httpd_req_t* req, char* buf, size_t len)
 esp_err_t hEstado(httpd_req_t* req)
 {
     if (!exigirAuth(req)) return ESP_OK;
-    constexpr size_t CAP = 3072;
+    constexpr size_t CAP = 4096;
     char* buf = static_cast<char*>(malloc(CAP));
     if (buf == nullptr) return httpd_resp_send_500(req);
     size_t len = g_master->estadoJson(buf, CAP);
