@@ -146,6 +146,7 @@ void Semaforo::iniciarAdc()
         if (adc_oneshot_config_channel(adc_, canal, &ccfg) != ESP_OK) continue;
         adc_canal_[i] = canal;
         adc_ok_[i] = true;
+        gpio_set_pull_mode(pinos[i], GPIO_PULLDOWN_ONLY);  // descarrega o pino mais rapido quando a cor apaga
 
         adc_cali_curve_fitting_config_t cal = {};
         cal.unit_id = ADC_UNIT_1;
@@ -155,8 +156,8 @@ void Semaforo::iniciarAdc()
         if (adc_cali_create_scheme_curve_fitting(&cal, &adc_cali_[i]) != ESP_OK) {
             adc_cali_[i] = nullptr;  // sem calibracao: usa conta aproximada
         }
-        ESP_LOGI(TAG, "node_id=%d ADC ok: %s no pino %d (limiar %lu mV)", node_id_, nomes[i], (int)pinos[i],
-                 (unsigned long)LIMIAR_ANALOGICO_MV);
+        ESP_LOGI(TAG, "node_id=%d ADC ok: %s no pino %d (erro se <%lu mV acesa ou >%lu mV apagada)", node_id_, nomes[i],
+                 (int)pinos[i], (unsigned long)LIMIAR_LIGADO_MIN_MV, (unsigned long)LIMIAR_DESLIGADO_MAX_MV);
     }
 }
 
@@ -182,13 +183,15 @@ bool Semaforo::lerMilivolts(int idx, uint16_t& mv)
     return true;
 }
 
-// "Essa cor esta acesa?" Pelo ADC quando da (>= LIMIAR_ANALOGICO_MV), senao pelo pino digital.
-bool Semaforo::lerLigado(int idx)
+// "Essa cor esta errada?" Pelo ADC (com faixa morta) quando da, senao pelo pino digital.
+bool Semaforo::corErrada(int idx, bool esperado)
 {
     uint16_t mv;
-    if (lerMilivolts(idx, mv)) return mv >= LIMIAR_ANALOGICO_MV;
+    if (lerMilivolts(idx, mv)) {
+        return esperado ? (mv < LIMIAR_LIGADO_MIN_MV) : (mv > LIMIAR_DESLIGADO_MAX_MV);
+    }
     gpio_num_t pino = idx == 0 ? pinos_.in_verde : (idx == 1 ? pinos_.in_amarelo : pinos_.in_vermelho);
-    return gpio_get_level(pino) != 0;
+    return (gpio_get_level(pino) != 0) != esperado;
 }
 
 void Semaforo::apagarTudo()
@@ -247,18 +250,14 @@ bool Semaforo::verificarCoerencia(can_proto::Fase fase, uint8_t& flags_mismatch)
     flags_mismatch = 0;
     return true;
 #endif
-    bool v_lido = lerLigado(0);
-    bool a_lido = lerLigado(1);
-    bool r_lido = lerLigado(2);
-
     bool v_esperado = (fase == can_proto::Fase::VERDE);
     bool a_esperado = (fase == can_proto::Fase::AMARELO) || (fase == can_proto::Fase::FAIL_SAFE);
     bool r_esperado = (fase == can_proto::Fase::VERMELHO);
 
     flags_mismatch = 0;
-    if (v_lido != v_esperado) flags_mismatch |= 0x01;
-    if (a_lido != a_esperado) flags_mismatch |= 0x02;
-    if (r_lido != r_esperado) flags_mismatch |= 0x04;
+    if (corErrada(0, v_esperado)) flags_mismatch |= 0x01;
+    if (corErrada(1, a_esperado)) flags_mismatch |= 0x02;
+    if (corErrada(2, r_esperado)) flags_mismatch |= 0x04;
 
     // DEBUG: log cru dos 3 pinos em toda checagem. Tira isso (ou troca pra
     // ESP_LOGD) depois que a fiacao estiver validada -- fica MUITO verboso
@@ -433,6 +432,7 @@ void Semaforo::taskRotina()
 
                 uint8_t flags = 0;
                 bool fiacao_ok = verificarCoerencia(can_proto::Fase::FAIL_SAFE, flags);
+                if (!fiacao_ok) mismatch_acumulado_.fetch_or(flags);
 
                 apagarTudo();
                 ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(BLINK_FAILSAFE_MS));
@@ -524,6 +524,7 @@ void Semaforo::taskRotina()
             if (acomodando) {
                 // leitura ainda estabilizando: nao julga
             } else if (!verificarCoerencia(fase, flags)) {
+                mismatch_acumulado_.fetch_or(flags);
                 mismatches_seguidos++;
                 ESP_LOGW(TAG, "node_id=%d MISMATCH na fase %d (flags=0x%02X) %d/%d",
                          node_id_, (int)fase, flags, mismatches_seguidos, MISMATCH_CONFIRMACOES);
@@ -565,6 +566,7 @@ void Semaforo::taskStatus()
 
             uint8_t flags = 0;
             verificarCoerencia(fase, flags); // so reporta; quem decide fail-safe e a rotina
+            flags |= mismatch_acumulado_.exchange(0);  // inclui mismatch curto que a rotina tolerou
 
             can_proto::StatusMsg msg{};
             msg.node_id          = node_id_;

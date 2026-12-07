@@ -35,6 +35,7 @@ private:
         uint8_t fase = 0;
         uint32_t tempo_na_fase_ms = 0;
         uint8_t flags_mismatch = 0;
+        uint8_t motivo = 0;  // por que o no esta em fail-safe (0 nenhum, 1 local, 2 remoto, 3 sync perdido, 4 par silencioso)
         uint32_t ultimo_status_ms = 0;
         // Tensoes (mV) que o no mediu nos pinos de feedback (so' mostra na pagina).
         uint8_t mv_validos = 0;  // bit0 verde, bit1 amarelo, bit2 vermelho

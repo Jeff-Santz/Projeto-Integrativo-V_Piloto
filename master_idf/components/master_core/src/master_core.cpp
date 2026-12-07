@@ -196,6 +196,7 @@ void Master::registrarStatus(const can_proto::StatusMsg& s)
     e.fase = s.fase;
     e.tempo_na_fase_ms = s.tempo_na_fase_ms;
     e.flags_mismatch = s.flags_mismatch;
+    e.motivo = s.reserved;
     e.ultimo_status_ms = agora_ms();
     xSemaphoreGive(mutex_);
 
@@ -404,10 +405,10 @@ size_t Master::estadoJson(char* buf, size_t cap)
         bool mudo = (mudos & (1u << i)) != 0;
         if (e.visto) {
             anexar(buf, cap, len, "%s{\"id\":%d,\"fase\":\"%s\",\"t\":%lu,\"mismatch\":%u,\"idade\":%ld,\"mudo\":%s,"
-                   "\"mv\":[%u,%u,%u],\"mvok\":%u}",
+                   "\"mv\":[%u,%u,%u],\"mvok\":%u,\"motivo\":%u}",
                    primeiro ? "" : ",", i, nome_fase(e.fase), (unsigned long)e.tempo_na_fase_ms, e.flags_mismatch,
                    (long)diff_ms(agora, e.ultimo_status_ms), mudo ? "true" : "false",
-                   e.mv[0], e.mv[1], e.mv[2], e.mv_validos);
+                   e.mv[0], e.mv[1], e.mv[2], e.mv_validos, e.motivo);
         } else {
             anexar(buf, cap, len, "%s{\"id\":%d,\"fase\":\"NAO_VISTO\",\"t\":0,\"mismatch\":0,\"idade\":-1,\"mudo\":%s,\"mv\":[0,0,0],\"mvok\":0}",
                    primeiro ? "" : ",", i, mudo ? "true" : "false");

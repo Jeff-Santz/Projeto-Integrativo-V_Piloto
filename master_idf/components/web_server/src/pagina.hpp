@@ -37,7 +37,7 @@ async function atualiza(){
     const tb=document.querySelector('#nos tbody');tb.replaceChildren();
     for(const n of e.nos){
       const tr=document.createElement('tr');
-      tr.append(td(n.id),td(n.fase),td(n.t+' ms'),td('0x'+n.mismatch.toString(16).padStart(2,'0')),
+      tr.append(td(n.id),td(n.fase+(n.fase==='FAIL_SAFE'?' ('+(['-','LOCAL','REMOTO','SYNC_PERDIDO','PAR_SILENCIOSO'][n.motivo]||'?')+')':'')),td(n.t+' ms'),td('0x'+n.mismatch.toString(16).padStart(2,'0')),
                 td(['verde','amarelo','vermelho'].map((c,i)=>(n.mvok&(1<<i))?n.mv[i]:'-').join(' / ')),
                 td(n.idade<0?'nunca':(n.idade/1000).toFixed(1)+' s'));
       if(n.mudo)tr.className='mudo';

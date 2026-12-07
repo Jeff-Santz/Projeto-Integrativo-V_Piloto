@@ -127,11 +127,15 @@ private:
     // e' ADC1 (ou se o ADC falhar) cai na leitura digital de sempre.
     void iniciarAdc();
     bool lerMilivolts(int idx, uint16_t& mv);
-    bool lerLigado(int idx);
+    // true se essa cor esta ERRADA (devia estar `esperado` e a leitura diz o contrario).
+    bool corErrada(int idx, bool esperado);
     adc_oneshot_unit_handle_t adc_ = nullptr;
     adc_cali_handle_t adc_cali_[3] = {nullptr, nullptr, nullptr};
     adc_channel_t adc_canal_[3] = {};
     bool adc_ok_[3] = {false, false, false};
+    // Mismatches vistos desde o ultimo status enviado (OR dos flags). Assim um mismatch curto,
+    // que a rotina tolerou, ainda aparece na pagina da master em vez de sumir.
+    std::atomic<uint8_t> mismatch_acumulado_{0};
 
     uint8_t node_id_;
     PinosSemaforo pinos_;
@@ -173,11 +177,14 @@ private:
     // fail-safe: filtra uma leitura ruim isolada. 1 = comportamento antigo.
     static constexpr int MISMATCH_CONFIRMACOES = 2;
     // Depois de acender uma cor, espera tanto antes de conferir a leitura (bolacha/filtro demoram a subir).
-    static constexpr uint32_t SETTLE_FEEDBACK_MS = 100;
-    // Leitura ANALOGICA dos pinos de feedback: acima disso a cor conta como "acesa".
-    // O LED/bolacha aceso fica ~1 V, abaixo do nivel que o pino digital enxerga como 1
-    // (~2,5 V); por isso a leitura e' por ADC. Ajuste olhando as tensoes na pagina da master.
-    static constexpr uint32_t LIMIAR_ANALOGICO_MV = 100;
+    static constexpr uint32_t SETTLE_FEEDBACK_MS = 200;
+    // Leitura ANALOGICA dos pinos de feedback, com faixa morta (histerese):
+    //   cor que DEVE estar acesa  -> erro so' se a tensao for MENOR que LIMIAR_LIGADO_MIN_MV
+    //   cor que DEVE estar apagada -> erro so' se a tensao for MAIOR que LIMIAR_DESLIGADO_MAX_MV
+    //   entre os dois: nao julga (e' a cor ainda subindo ou descendo na troca de fase).
+    // Acesa medida na bancada: ~640 a 1170 mV. Apagada: ~0 mV. Ajuste olhando a pagina da master.
+    static constexpr uint32_t LIMIAR_LIGADO_MIN_MV = 150;
+    static constexpr uint32_t LIMIAR_DESLIGADO_MAX_MV = 500;
     // Sem SYNC por tanto tempo (3 periodos de 2 s) = master morta/desconectada.
     static constexpr uint32_t SYNC_TIMEOUT_MS = 6000;
     // Sem status de um par por tanto tempo (3 periodos de 1 s) = par morto.
