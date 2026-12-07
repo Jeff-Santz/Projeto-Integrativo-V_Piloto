@@ -11,6 +11,7 @@
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "log_ring.hpp"
+#include "telemetria.hpp"
 
 using can_proto::Fase;
 using log_ring::Nivel;
@@ -190,6 +191,8 @@ void Master::registrarStatus(const can_proto::StatusMsg& s)
     e.ultimo_status_ms = agora_ms();
     xSemaphoreGive(mutex_);
 
+    telemetria::status(s.node_id, s.fase, s.flags_mismatch);  // so' copia valores; a task da telemetria faz o resto
+
     ESP_LOGD(TAG, "[RX status] node_id=%d fase=%s t=%lums mismatch=0x%02X", s.node_id, nome_fase(s.fase),
              (unsigned long)s.tempo_na_fase_ms, s.flags_mismatch);
 
@@ -309,6 +312,7 @@ void Master::taskWatchdog()
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(WATCHDOG_INTERVALO_MS));
         uint16_t mudos = mudosAgora(agora_ms());
+        telemetria::mudos(mudos);
         if (mudos != 0) {
             if (!tinha_mudos) {
                 log_ring::adicionar(Nivel::ERRO, "nos mudos (mascara=0x%04X) -- FAIL-SAFE na rede", mudos);

@@ -15,3 +15,13 @@
 // Login da pagina HTTPS (usuario:senha juntos tem que caber em 95 caracteres)
 #define WEB_USUARIO "operador"
 #define WEB_SENHA "troque-por-uma-senha-longa"
+
+// ---- Dashboard (repo caioporeto/semaforos-sp) ----
+// URL COMPLETA do endpoint, comecando com https:// (deixe "" pra desligar a telemetria).
+// Use a URL final do site: a master NAO segue redirecionamento (a chave iria junto).
+#define TELEMETRIA_URL ""
+// Chave da controladora ("sk_ctrl_..."), que o Caio gera com `npm run key:controller`.
+// Pegue com ele por canal privado. NUNCA mande no grupo nem commite.
+#define TELEMETRIA_CHAVE ""
+// Codigo da controladora cadastrado no dashboard (3 a 40 caracteres: letras, numeros, - e _)
+#define TELEMETRIA_CONTROLADORA "CTRL-USP-01"

@@ -6,5 +6,5 @@ endif()
 
 idf_component_register(SRCS "main.cpp"
                        INCLUDE_DIRS "."
-                       REQUIRES master_core wifi_sta web_server ota_master log_ring can_bus
+                       REQUIRES master_core wifi_sta web_server ota_master log_ring can_bus telemetria
                        PRIV_REQUIRES nvs_flash esp_event freertos log)

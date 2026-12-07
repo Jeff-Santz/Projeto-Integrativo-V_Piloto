@@ -22,6 +22,11 @@ constexpr Par CONFLITOS[] = {
 // (ou suma) vira fail-safe. Manter igual ao definirNosEsperados() do firmware.
 constexpr uint16_t NOS_ESPERADOS = (1u << 0) | (1u << 1);
 
+// Codigo do foco de cada node_id no CADASTRO DO DASHBOARD (o "head" do contrato).
+// Tem que ser exatamente o que o Caio cadastrou pra esta controladora, senao o
+// site rejeita o evento ("unknown_head"). nullptr = esse no nao e' reportado.
+constexpr const char* FOCOS[] = {"F1", "F2"};  // node 0 -> F1, node 1 -> F2
+
 inline bool emConflito(uint8_t x, uint8_t y)
 {
     for (const Par& p : CONFLITOS) {

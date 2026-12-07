@@ -7,11 +7,24 @@
 #include "log_ring.hpp"
 #include "master_core.hpp"
 #include "ota_master.hpp"
+#include "config_cruzamento.hpp"
 #include "segredos.h"
+#include "telemetria.hpp"
 #include "web_server.hpp"
 #include "wifi_sta.hpp"
 
 using log_ring::Nivel;
+
+// Telemetria e' opcional: se o segredos.h antigo nao tiver estes valores, ela fica desligada.
+#ifndef TELEMETRIA_URL
+#define TELEMETRIA_URL ""
+#endif
+#ifndef TELEMETRIA_CHAVE
+#define TELEMETRIA_CHAVE ""
+#endif
+#ifndef TELEMETRIA_CONTROLADORA
+#define TELEMETRIA_CONTROLADORA "CTRL-USP-01"
+#endif
 
 static const char* TAG = "main";
 static Master g_master;
@@ -53,6 +66,14 @@ extern "C" void app_main(void)
 
     wifi_sta::iniciar(WIFI_SSID, WIFI_SENHA, WIFI_EXIGE_WPA3 != 0);
     web_server::iniciar(&g_master, WEB_USUARIO, WEB_SENHA);
+
+    telemetria::Config tele = {};
+    tele.url = TELEMETRIA_URL;
+    tele.chave = TELEMETRIA_CHAVE;
+    tele.controladora = TELEMETRIA_CONTROLADORA;
+    tele.focos = config_cruzamento::FOCOS;
+    tele.n_focos = static_cast<int>(sizeof config_cruzamento::FOCOS / sizeof config_cruzamento::FOCOS[0]);
+    telemetria::iniciar(tele);
 
     xTaskCreate(taskValidacao, "validacao", 3072, nullptr, 3, nullptr);
     ESP_LOGI(TAG, "master no ar");
