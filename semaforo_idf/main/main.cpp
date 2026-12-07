@@ -19,7 +19,7 @@ namespace {
 
 constexpr uint8_t         NODE_ID      = 0;                          // 0..15, unico por no
 constexpr can_proto::Fase FASE_INICIAL = can_proto::Fase::VERMELHO;  // oposto do outro no (NODE_ID=1, VERDE)
-(9, 10, 11 / 6, 3, 4)
+
 const PinosSemaforo PINOS = {
     .out_verde    = GPIO_NUM_9,
     .out_amarelo  = GPIO_NUM_10,
