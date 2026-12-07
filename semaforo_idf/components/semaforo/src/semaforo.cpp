@@ -414,6 +414,7 @@ void Semaforo::taskRotina()
     // piscada, mesmo com fase_atual_ == fase calculada: reaplica a fase uma
     // vez antes de conferir a fiacao (senao da mismatch falso).
     bool forcar_aplicar = false;
+    uint32_t ignorar_ate_ms = 0;  // ate la, nao julga a leitura (ver SETTLE_FEEDBACK_MS)
 
     for (;;) {
         // --- Fail-safe: pisca amarelo; sai conforme o MOTIVO ---
@@ -506,6 +507,7 @@ void Semaforo::taskRotina()
                 if (!fase_atual_.compare_exchange_strong(atual, fase)) continue;
                 inicio_fase_tick_.store(agora_ms() - tempo_na_fase);
                 aplicarFase(fase);
+                ignorar_ate_ms = agora_ms() + SETTLE_FEEDBACK_MS;
                 ESP_LOGI(TAG, "[FASE] node_id=%d -> %s (tempo_na_fase=%lums, duracao=%lums)",
                          node_id_, nome_fase(fase), (unsigned long)tempo_na_fase,
                          (unsigned long)tempo_ms_da_fase(copia, fase));
@@ -513,11 +515,15 @@ void Semaforo::taskRotina()
 
             if (forcar_aplicar) {
                 aplicarFase(fase);
+                ignorar_ate_ms = agora_ms() + SETTLE_FEEDBACK_MS;
                 forcar_aplicar = false;
             }
 
             uint8_t flags = 0;
-            if (!verificarCoerencia(fase, flags)) {
+            bool acomodando = (int32_t)(agora_ms() - ignorar_ate_ms) < 0;
+            if (acomodando) {
+                // leitura ainda estabilizando: nao julga
+            } else if (!verificarCoerencia(fase, flags)) {
                 mismatches_seguidos++;
                 ESP_LOGW(TAG, "node_id=%d MISMATCH na fase %d (flags=0x%02X) %d/%d",
                          node_id_, (int)fase, flags, mismatches_seguidos, MISMATCH_CONFIRMACOES);

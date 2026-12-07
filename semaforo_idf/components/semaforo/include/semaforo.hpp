@@ -172,10 +172,12 @@ private:
     // Mismatches seguidos (1 por CHECK_INTERVAL_MS) exigidos pra entrar em
     // fail-safe: filtra uma leitura ruim isolada. 1 = comportamento antigo.
     static constexpr int MISMATCH_CONFIRMACOES = 2;
+    // Depois de acender uma cor, espera tanto antes de conferir a leitura (bolacha/filtro demoram a subir).
+    static constexpr uint32_t SETTLE_FEEDBACK_MS = 100;
     // Leitura ANALOGICA dos pinos de feedback: acima disso a cor conta como "acesa".
     // O LED/bolacha aceso fica ~1 V, abaixo do nivel que o pino digital enxerga como 1
     // (~2,5 V); por isso a leitura e' por ADC. Ajuste olhando as tensoes na pagina da master.
-    static constexpr uint32_t LIMIAR_ANALOGICO_MV = 500;
+    static constexpr uint32_t LIMIAR_ANALOGICO_MV = 100;
     // Sem SYNC por tanto tempo (3 periodos de 2 s) = master morta/desconectada.
     static constexpr uint32_t SYNC_TIMEOUT_MS = 6000;
     // Sem status de um par por tanto tempo (3 periodos de 1 s) = par morto.
